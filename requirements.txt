@@ -1,0 +1,9 @@
+Django>=5.2,<6.0
+djangorestframework
+djangorestframework-simplejwt
+django-filter
+drf-spectacular
+requests
+python-dotenv
+psycopg[binary]
+flake8
