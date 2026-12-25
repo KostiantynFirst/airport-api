@@ -1,4 +1,4 @@
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q, F
 
@@ -56,3 +56,51 @@ class Route(models.Model):
 
     def __str__(self):
         return f"{self.source.name} - {self.destination.name}"
+
+
+class AirplaneType(models.Model):
+    name = models.CharField(
+        max_length=255,
+        unique=True
+    )
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        return self.name
+
+
+class Airplane(models.Model):
+    name = models.CharField(max_length=255)
+    rows = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+    )
+    seats_in_row = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+    )
+    airplane_type = models.ForeignKey(
+        AirplaneType,
+        on_delete=models.PROTECT,
+        related_name="airplanes",
+    )
+    icao24 = models.CharField(
+        max_length=6,
+        blank=True,
+        validators=[
+            RegexValidator(
+                r"^[0-9a-f]{6}$",
+                "Use 6 lowercase hex characters.",
+            )
+        ],
+    )
+
+    class Meta:
+        ordering = ("name",)
+
+    @property
+    def capacity(self) -> int:
+        return self.rows * self.seats_in_row
+
+    def __str__(self):
+        return self.name
