@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from airport.models import AirplaneType, Airport, Crew
+from airport.models import (
+    Airplane,
+    AirplaneType,
+    Airport,
+    Crew,
+    Route
+)
 
 
 class CrewSerializer(serializers.ModelSerializer):
@@ -19,3 +25,41 @@ class AirplaneTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = AirplaneType
         fields = ("id", "name")
+
+
+class AirplaneSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Airplane
+        fields = (
+            "id",
+            "name",
+            "rows",
+            "seats_in_row",
+            "capacity",
+            "airplane_type",
+            "icao24",
+        )
+
+
+class AirplaneReadSerializer(AirplaneSerializer):
+    airplane_type = serializers.StringRelatedField()
+
+
+class RouteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Route
+        fields = ("id", "source", "destination", "distance")
+
+    def validate(self, attrs):
+        source = attrs.get("source") or self.instance.source
+        destination = attrs.get("destination") or self.instance.destination
+        if source == destination:
+            raise serializers.ValidationError(
+                "Source and destination must be different."
+            )
+        return attrs
+
+
+class RouteReadSerializer(RouteSerializer):
+    source = AirportSerializer()
+    destination = AirportSerializer()
