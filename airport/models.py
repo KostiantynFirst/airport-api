@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q, F
@@ -137,3 +138,50 @@ class Flight(models.Model):
 
     def __str__(self):
         return f"{self.flight_number} ({self.departure_time:%Y-%m-%d %H:%M})"
+
+
+class Order(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="orders",
+    )
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"Order {self.id}"
+
+
+class Ticket(models.Model):
+    row = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+    )
+    seat = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+    )
+    flight = models.ForeignKey(
+        Flight,
+        on_delete=models.CASCADE,
+        related_name="tickets",
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.CASCADE,
+        related_name="tickets",
+    )
+
+    class Meta:
+        ordering = ("row", "seat")
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=("flight", "row", "seat"),
+                name="unique_ticket_seat",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.flight}: row {self.row}, seat {self.seat}"
