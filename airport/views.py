@@ -1,6 +1,6 @@
 from rest_framework import viewsets
 
-from airport.models import AirplaneType, Airport, Crew, Airplane, Route
+from airport.models import AirplaneType, Airport, Crew, Airplane, Route, Flight
 from airport.serializers import (
     AirplaneTypeSerializer,
     AirportSerializer,
@@ -8,7 +8,7 @@ from airport.serializers import (
     AirplaneReadSerializer,
     AirplaneSerializer,
     RouteReadSerializer,
-    RouteSerializer,
+    RouteSerializer, FlightSerializer,
 )
 
 
@@ -43,3 +43,8 @@ class RouteViewSet(viewsets.ModelViewSet):
         if self.action in ("list", "retrieve"):
             return RouteReadSerializer
         return RouteSerializer
+
+
+class FlightViewSet(viewsets.ModelViewSet):
+    queryset = Flight.objects.all()
+    serializer_class = FlightSerializer
