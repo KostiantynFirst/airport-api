@@ -1,3 +1,4 @@
+from django.db.models import F, Count
 from rest_framework import viewsets
 
 from airport.models import AirplaneType, Airport, Crew, Airplane, Route, Flight
@@ -8,7 +9,10 @@ from airport.serializers import (
     AirplaneReadSerializer,
     AirplaneSerializer,
     RouteReadSerializer,
-    RouteSerializer, FlightSerializer,
+    RouteSerializer,
+    FlightSerializer,
+    FlightListSerializer,
+    FlightDetailSerializer,
 )
 
 
@@ -47,4 +51,27 @@ class RouteViewSet(viewsets.ModelViewSet):
 
 class FlightViewSet(viewsets.ModelViewSet):
     queryset = Flight.objects.all()
-    serializer_class = FlightSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset().select_related(
+            "route__source",
+            "route__destination",
+            "airplane__airplane_type",
+        )
+        if self.action == "list":
+            queryset = queryset.annotate(
+                tickets_available=(
+                        F("airplane__rows") * F("airplane__seats_in_row")
+                        - Count("tickets")
+                )
+            ).order_by("departure_time")
+        if self.action == "retrieve":
+            queryset = queryset.prefetch_related("crew", "tickets")
+        return queryset
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return FlightListSerializer
+        if self.action == "retrieve":
+            return FlightDetailSerializer
+        return FlightSerializer
