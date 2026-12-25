@@ -24,6 +24,7 @@ from drf_spectacular.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/airport/", include("airport.urls")),
     path("api/user/", include("user.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
