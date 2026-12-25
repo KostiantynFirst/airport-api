@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q, F
@@ -182,6 +183,22 @@ class Ticket(models.Model):
                 name="unique_ticket_seat",
             )
         ]
+
+    @staticmethod
+    def validate_place(row, seat, airplane, error_class):
+        errors = {}
+        if not 1 <= row <= airplane.rows:
+            errors["row"] = f"Row must be from 1 to {airplane.rows}."
+        if not 1 <= seat <= airplane.seats_in_row:
+            errors["seat"] = f"Seat must be from 1 to {airplane.seats_in_row}."
+        if errors:
+            raise error_class(errors)
+
+    def clean(self):
+        if self.flight_id and self.row is not None and self.seat is not None:
+            self.validate_place(
+                self.row, self.seat, self.flight.airplane, ValidationError
+            )
 
     def __str__(self):
         return f"{self.flight}: row {self.row}, seat {self.seat}"
