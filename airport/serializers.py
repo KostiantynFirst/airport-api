@@ -86,3 +86,23 @@ class FlightSerializer(serializers.ModelSerializer):
                 {"arrival_time": "Arrival must be after departure."}
             )
         return attrs
+
+
+class FlightListSerializer(serializers.ModelSerializer):
+    source = serializers.CharField(source="route.source.name")
+    destination = serializers.CharField(source="route.destination.name")
+    airplane = serializers.CharField(source="airplane.name")
+    tickets_available = serializers.IntegerField()
+
+    class Meta:
+        model = Flight
+        fields = (
+            "id",
+            "flight_number",
+            "departure_time",
+            "arrival_time",
+            "source",
+            "destination",
+            "airplane",
+            "tickets_available",
+        )
