@@ -1,6 +1,7 @@
 from django.db.models import F, Count
 from rest_framework import viewsets
 
+from airport.filters import FlightFilter
 from airport.models import AirplaneType, Airport, Crew, Airplane, Route, Flight
 from airport.serializers import (
     AirplaneTypeSerializer,
@@ -51,6 +52,7 @@ class RouteViewSet(viewsets.ModelViewSet):
 
 class FlightViewSet(viewsets.ModelViewSet):
     queryset = Flight.objects.all()
+    filterset_class = FlightFilter
 
     def get_queryset(self):
         queryset = super().get_queryset().select_related(
