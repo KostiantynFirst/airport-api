@@ -11,5 +11,7 @@ router.register(
     "airplane-types",
     views.AirplaneTypeViewSet
 )
+router.register("airplanes", views.AirplaneViewSet)
+router.register("routes", views.RouteViewSet)
 
 urlpatterns = router.urls
