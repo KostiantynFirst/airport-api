@@ -5,7 +5,7 @@ from airport.models import (
     AirplaneType,
     Airport,
     Crew,
-    Route
+    Route, Flight
 )
 
 
@@ -63,3 +63,26 @@ class RouteSerializer(serializers.ModelSerializer):
 class RouteReadSerializer(RouteSerializer):
     source = AirportSerializer()
     destination = AirportSerializer()
+
+
+class FlightSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Flight
+        fields = (
+            "id",
+            "flight_number",
+            "route",
+            "crew",
+            "airplane",
+            "arrival_time",
+            "departure_time"
+        )
+
+    def validate(self, attrs):
+        departure = attrs.get("departure_time") or self.instance.departure_time
+        arrival = attrs.get("arrival_time") or self.instance.arrival_time
+        if arrival <= departure:
+            raise serializers.ValidationError(
+                {"arrival_time": "Arrival must be after departure."}
+            )
+        return attrs
