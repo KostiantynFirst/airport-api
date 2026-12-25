@@ -1,3 +1,58 @@
+from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Q, F
 
-# Create your models here.
+
+class Crew(models.Model):
+    first_name = models.CharField(max_length=52)
+    last_name = models.CharField(max_length=52)
+
+    class Meta:
+        ordering = ("last_name", "first_name")
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name}"
+
+
+class Airport(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    closest_big_city = models.CharField(max_length=100)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        return self.name
+
+
+class Route(models.Model):
+    source = models.ForeignKey(
+        Airport,
+        on_delete=models.CASCADE,
+        related_name="departure_routes",
+    )
+    destination = models.ForeignKey(
+        Airport,
+        on_delete=models.CASCADE,
+        related_name="arrival_routes",
+    )
+    distance = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+        help_text="Distance in km",
+    )
+
+    class Meta:
+        ordering = ("id",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("source", "destination"),
+                name="unique_route",
+            ),
+            models.CheckConstraint(
+                condition=~Q(source=F("destination")),
+                name="route_airports_differ",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.source.name} - {self.destination.name}"
