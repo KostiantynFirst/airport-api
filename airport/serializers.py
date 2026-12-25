@@ -5,7 +5,7 @@ from airport.models import (
     AirplaneType,
     Airport,
     Crew,
-    Route, Flight
+    Route, Flight, Ticket
 )
 
 
@@ -105,4 +105,33 @@ class FlightListSerializer(serializers.ModelSerializer):
             "destination",
             "airplane",
             "tickets_available",
+        )
+
+
+class TakenPlaceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ("row", "seat")
+
+
+class FlightDetailSerializer(serializers.ModelSerializer):
+    route = RouteReadSerializer()
+    airplane = AirplaneReadSerializer()
+    crew = CrewSerializer(many=True)
+    taken_places = TakenPlaceSerializer(
+        source="tickets",
+        many=True
+    )
+
+    class Meta:
+        model = Flight
+        fields = (
+            "id",
+            "flight_number",
+            "route",
+            "airplane",
+            "crew",
+            "departure_time",
+            "arrival_time",
+            "taken_places",
         )
