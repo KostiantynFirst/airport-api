@@ -104,3 +104,36 @@ class Airplane(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Flight(models.Model):
+    flight_number = models.CharField(max_length=10)
+    route = models.ForeignKey(
+        Route,
+        on_delete=models.CASCADE,
+        related_name="flights",
+    )
+    airplane = models.ForeignKey(
+        Airplane,
+        on_delete=models.CASCADE,
+        related_name="flights",
+    )
+    crew = models.ManyToManyField(
+        Crew,
+        related_name="flights",
+        blank=True,
+    )
+    departure_time = models.DateTimeField()
+    arrival_time = models.DateTimeField()
+
+    class Meta:
+        ordering = ("departure_time",)
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(arrival_time__gt=F("departure_time")),
+                name="arrival_after_departure",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.flight_number} ({self.departure_time:%Y-%m-%d %H:%M})"
