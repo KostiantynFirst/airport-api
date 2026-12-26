@@ -1,8 +1,17 @@
 from django.db.models import F, Count
-from rest_framework import viewsets
+from rest_framework import viewsets, mixins
+from rest_framework.permissions import IsAuthenticated
 
 from airport.filters import FlightFilter
-from airport.models import AirplaneType, Airport, Crew, Airplane, Route, Flight
+from airport.models import (
+    AirplaneType,
+    Airport,
+    Crew,
+    Airplane,
+    Route,
+    Flight,
+    Order
+)
 from airport.serializers import (
     AirplaneTypeSerializer,
     AirportSerializer,
@@ -13,7 +22,7 @@ from airport.serializers import (
     RouteSerializer,
     FlightSerializer,
     FlightListSerializer,
-    FlightDetailSerializer,
+    FlightDetailSerializer, OrderSerializer, OrderReadSerializer,
 )
 
 
@@ -77,3 +86,26 @@ class FlightViewSet(viewsets.ModelViewSet):
         if self.action == "retrieve":
             return FlightDetailSerializer
         return FlightSerializer
+
+
+class OrderViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = Order.objects.prefetch_related("tickets__flight")
+    permission_classes = (IsAuthenticated,)
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Order.objects.none()
+        return super().get_queryset().filter(user=self.request.user)
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return OrderSerializer
+        return OrderReadSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
