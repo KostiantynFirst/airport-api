@@ -1,3 +1,5 @@
+from django.db import transaction, IntegrityError
+from django.utils import timezone
 from rest_framework import serializers
 
 from airport.models import (
@@ -5,7 +7,7 @@ from airport.models import (
     AirplaneType,
     Airport,
     Crew,
-    Route, Flight, Ticket
+    Route, Flight, Ticket, Order
 )
 
 
@@ -135,3 +137,64 @@ class FlightDetailSerializer(serializers.ModelSerializer):
             "arrival_time",
             "taken_places",
         )
+
+
+class TicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ("id", "row", "seat", "flight")
+
+    def validate(self, attrs):
+        flight = attrs["flight"]
+        if flight.departure_time <= timezone.now():
+            raise serializers.ValidationError(
+                {"flight": "This flight has already departed."}
+            )
+        Ticket.validate_place(
+            attrs["row"],
+            attrs["seat"],
+            flight.airplane,
+            serializers.ValidationError,
+        )
+        return attrs
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    tickets = TicketSerializer(many=True, allow_empty=False)
+
+    class Meta:
+        model = Order
+        fields = ("id", "created_at", "tickets")
+
+    def validate_tickets(self, tickets):
+        places = {(t["flight"].id, t["row"], t["seat"]) for t in tickets}
+        if len(places) != len(tickets):
+            raise serializers.ValidationError(
+                "The same seat is listed more than once."
+            )
+        return tickets
+
+    def create(self, validated_data):
+        tickets = validated_data.pop("tickets")
+        try:
+            with transaction.atomic():
+                order = Order.objects.create(**validated_data)
+                for ticket in tickets:
+                    Ticket.objects.create(order=order, **ticket)
+        except IntegrityError:
+            raise serializers.ValidationError(
+                {"tickets": "One of these seats has been taken."}
+            )
+        return order
+
+
+class TicketReadSerializer(TicketSerializer):
+    flight = serializers.StringRelatedField()
+
+
+class OrderReadSerializer(serializers.ModelSerializer):
+    tickets = TicketReadSerializer(many=True)
+
+    class Meta:
+        model = Order
+        fields = ("id", "created_at", "tickets")
