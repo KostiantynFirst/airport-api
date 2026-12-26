@@ -14,5 +14,6 @@ router.register(
 router.register("airplanes", views.AirplaneViewSet)
 router.register("routes", views.RouteViewSet)
 router.register("flights", views.FlightViewSet)
+router.register("orders", views.OrderViewSet)
 
 urlpatterns = router.urls
