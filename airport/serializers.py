@@ -139,6 +139,17 @@ class FlightDetailSerializer(serializers.ModelSerializer):
         )
 
 
+class LivePositionSerializer(serializers.Serializer):
+    icao24 = serializers.CharField()
+    callsign = serializers.CharField(allow_blank=True)
+    latitude = serializers.FloatField(allow_null=True)
+    longitude = serializers.FloatField(allow_null=True)
+    altitude_m = serializers.FloatField(allow_null=True)
+    speed_kmh = serializers.IntegerField(allow_null=True)
+    on_ground = serializers.BooleanField()
+    last_contact = serializers.DateTimeField()
+
+
 class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket

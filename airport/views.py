@@ -1,6 +1,9 @@
-from django.db.models import F, Count
-from rest_framework import viewsets, mixins
+from django.db.models import Count, F
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from airport.filters import FlightFilter
 from airport.models import (
@@ -22,8 +25,12 @@ from airport.serializers import (
     RouteSerializer,
     FlightSerializer,
     FlightListSerializer,
-    FlightDetailSerializer, OrderSerializer, OrderReadSerializer,
+    FlightDetailSerializer,
+    OrderSerializer,
+    OrderReadSerializer,
+    LivePositionSerializer,
 )
+from airport.services.opensky import OpenSkyError, get_live_position
 
 
 class CrewViewSet(viewsets.ModelViewSet):
@@ -85,7 +92,33 @@ class FlightViewSet(viewsets.ModelViewSet):
             return FlightListSerializer
         if self.action == "retrieve":
             return FlightDetailSerializer
+        if self.action == "live":
+            return LivePositionSerializer
         return FlightSerializer
+
+    @extend_schema(responses=LivePositionSerializer, filters=False)
+    @action(detail=True, methods=["get"])
+    def live(self, request, pk=None):
+        """Current position of the aircraft from OpenSky Network."""
+        icao24 = self.get_object().airplane.icao24
+        if not icao24:
+            return Response(
+                {"detail": "This airplane has no icao24 code."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        try:
+            position = get_live_position(icao24)
+        except OpenSkyError:
+            return Response(
+                {"detail": "Live tracking is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        if position is None:
+            return Response(
+                {"detail": "The aircraft is not visible right now."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(self.get_serializer(position).data)
 
 
 class OrderViewSet(
