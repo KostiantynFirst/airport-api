@@ -176,3 +176,6 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Flight booking with live aircraft tracking",
     "VERSION": "1.0.0",
 }
+
+OPENSKY_CLIENT_ID = os.getenv("OPENSKY_CLIENT_ID", "")
+OPENSKY_CLIENT_SECRET = os.getenv("OPENSKY_CLIENT_SECRET", "")
