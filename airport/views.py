@@ -34,30 +34,32 @@ from airport.serializers import (
 from airport.services.opensky import OpenSkyError, get_live_position
 
 
-class CrewViewSet(viewsets.ModelViewSet):
-    queryset = Crew.objects.all()
-    serializer_class = CrewSerializer
-
-
-class AirportViewSet(viewsets.ModelViewSet):
-    queryset = Airport.objects.all()
-    serializer_class = AirportSerializer
-
-
-class AirplaneTypeViewSet(viewsets.ModelViewSet):
-    queryset = AirplaneType.objects.all()
-    serializer_class = AirplaneTypeSerializer
-
+class ProtectedDestroyMixin:
     def perform_destroy(self, instance):
         try:
             instance.delete()
         except ProtectedError:
             raise ValidationError({
-                "detail": "This type is used by existing airplanes."
+                "detail": "This object is used by other records."
             })
 
 
-class AirplaneViewSet(viewsets.ModelViewSet):
+class CrewViewSet(viewsets.ModelViewSet):
+    queryset = Crew.objects.all()
+    serializer_class = CrewSerializer
+
+
+class AirportViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    queryset = Airport.objects.all()
+    serializer_class = AirportSerializer
+
+
+class AirplaneTypeViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    queryset = AirplaneType.objects.all()
+    serializer_class = AirplaneTypeSerializer
+
+
+class AirplaneViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Airplane.objects.select_related("airplane_type")
 
     def get_serializer_class(self):
@@ -66,7 +68,7 @@ class AirplaneViewSet(viewsets.ModelViewSet):
         return AirplaneSerializer
 
 
-class RouteViewSet(viewsets.ModelViewSet):
+class RouteViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Route.objects.select_related("source", "destination")
 
     def get_serializer_class(self):
@@ -75,7 +77,7 @@ class RouteViewSet(viewsets.ModelViewSet):
         return RouteSerializer
 
 
-class FlightViewSet(viewsets.ModelViewSet):
+class FlightViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Flight.objects.all()
     filterset_class = FlightFilter
 
