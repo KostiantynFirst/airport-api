@@ -231,4 +231,34 @@ class DeletionTests(BaseTest):
         self.assertEqual(
             response.status_code, status.HTTP_204_NO_CONTENT
         )
-        self.assertFalse(Airport.objects.filter(id=airport.id).exists())
+        self.assertFalse(
+            Airport.objects.filter(id=airport.id).exists()
+        )
+
+
+class AirplaneResizeTests(BaseTest):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.admin)
+        order = Order.objects.create(user=self.user)
+        Ticket.objects.create(
+            flight=self.flight, order=order, row=5, seat=4
+        )
+        self.url = reverse(
+            "airport:airplane-detail", args=[self.airplane.id]
+        )
+
+    def test_cannot_shrink_below_booked_seats(self):
+        for data in ({"rows": 4}, {"seats_in_row": 3}):
+            with self.subTest(data=data):
+                response = self.client.patch(self.url, data)
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
+                self.assertIn(next(iter(data)), response.data)
+
+    def test_can_shrink_to_booked_seats(self):
+        response = self.client.patch(self.url, {"rows": 5, "seats_in_row": 4})
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK
+        )
