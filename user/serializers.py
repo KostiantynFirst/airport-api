@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -9,12 +10,23 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ("id", "username", "email", "password", "is_staff")
         read_only_fields = ("is_staff",)
         extra_kwargs = {
+            "email": {
+                "validators": [
+                    UniqueValidator(
+                        queryset=get_user_model().objects.all(),
+                        lookup="iexact",
+                    )
+                ]
+            },
             "password": {
                 "write_only": True,
                 "validators": [validate_password],
                 "style": {"input_type": "password"},
             }
         }
+
+    def validate_email(self, value):
+        return value.lower()
 
     def create(self, validated_data):
         return get_user_model().objects.create_user(**validated_data)
