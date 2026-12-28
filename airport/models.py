@@ -30,12 +30,12 @@ class Airport(models.Model):
 class Route(models.Model):
     source = models.ForeignKey(
         Airport,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="departure_routes",
     )
     destination = models.ForeignKey(
         Airport,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="arrival_routes",
     )
     distance = models.PositiveIntegerField(
@@ -112,12 +112,12 @@ class Flight(models.Model):
     flight_number = models.CharField(max_length=10)
     route = models.ForeignKey(
         Route,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="flights",
     )
     airplane = models.ForeignKey(
         Airplane,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="flights",
     )
     crew = models.ManyToManyField(
@@ -165,7 +165,7 @@ class Ticket(models.Model):
     )
     flight = models.ForeignKey(
         Flight,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="tickets",
     )
     order = models.ForeignKey(
