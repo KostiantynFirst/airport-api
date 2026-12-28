@@ -183,3 +183,52 @@ class LiveTests(BaseTest):
         self.assertEqual(
             response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
         )
+
+
+class DeletionTests(BaseTest):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.admin)
+        order = Order.objects.create(user=self.user)
+        Ticket.objects.create(flight=self.flight, order=order, row=1, seat=1)
+
+    def test_cannot_delete_objects_with_booked_tickets(self):
+        objects = (
+            ("airport:flight-detail", self.flight),
+            ("airport:airplane-detail", self.airplane),
+            ("airport:route-detail", self.route),
+            ("airport:airport-detail", self.warsaw),
+        )
+        for url_name, instance in objects:
+            with self.subTest(url_name=url_name):
+                response = self.client.delete(
+                    reverse(url_name, args=[instance.id])
+                )
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
+            self.assertEqual(Ticket.objects.count(), 1)
+
+    def test_cannot_delete_airplane_type_in_use(self):
+        url = reverse(
+            "airport:airplanetype-detail",
+            args=[self.airplane.airplane_type.id],
+        )
+        response = self.client.delete(url)
+        self.assertEqual(
+            response.status_code, status.HTTP_400_BAD_REQUEST
+        )
+
+    def test_can_delete_unused_airport(self):
+        airport = Airport.objects.create(
+            name="Lviv Airport", closest_big_city="Lviv"
+        )
+        url = reverse(
+            "airport:airport-detail",
+            args=[airport.id]
+        )
+        response = self.client.delete(url)
+        self.assertEqual(
+            response.status_code, status.HTTP_204_NO_CONTENT
+        )
+        self.assertFalse(Airport.objects.filter(id=airport.id).exists())
