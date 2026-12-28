@@ -18,7 +18,7 @@ class OpenSkyError(Exception):
     """OpenSky is unavailable or returned an error."""
 
 
-def _get_headers():
+def _get_headers() -> dict[str, str]:
     if not (settings.OPENSKY_CLIENT_ID and settings.OPENSKY_CLIENT_SECRET):
         return {}
 
@@ -39,7 +39,7 @@ def _get_headers():
     return {"Authorization": f"Bearer {token}"}
 
 
-def _parse_state(state):
+def _parse_state(state: list) -> dict:
     speed = state[9]
     return {
         "icao24": state[0],
@@ -53,7 +53,7 @@ def _parse_state(state):
     }
 
 
-def get_live_position(icao24):
+def get_live_position(icao24: str) -> dict | None:
     """Return the aircraft position, or None if it is not visible now."""
     cache_key = f"opensky_position_{icao24}"
     cached = cache.get(cache_key)
