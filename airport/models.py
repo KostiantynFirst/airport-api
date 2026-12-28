@@ -12,7 +12,7 @@ class Crew(models.Model):
     class Meta:
         ordering = ("last_name", "first_name")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.first_name} {self.last_name}"
 
 
@@ -23,7 +23,7 @@ class Airport(models.Model):
     class Meta:
         ordering = ("name",)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -56,7 +56,7 @@ class Route(models.Model):
             )
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.source.name} - {self.destination.name}"
 
 
@@ -69,7 +69,7 @@ class AirplaneType(models.Model):
     class Meta:
         ordering = ("name",)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -104,7 +104,7 @@ class Airplane(models.Model):
     def capacity(self) -> int:
         return self.rows * self.seats_in_row
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -137,7 +137,7 @@ class Flight(models.Model):
             )
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.flight_number} ({self.departure_time:%Y-%m-%d %H:%M})"
 
 
@@ -152,7 +152,7 @@ class Order(models.Model):
     class Meta:
         ordering = ("-created_at",)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Order {self.id}"
 
 
@@ -185,7 +185,12 @@ class Ticket(models.Model):
         ]
 
     @staticmethod
-    def validate_place(row, seat, airplane, error_class):
+    def validate_place(
+            row: int,
+            seat: int,
+            airplane: Airplane,
+            error_class: type[Exception]
+    ) -> None:
         errors = {}
         if not 1 <= row <= airplane.rows:
             errors["row"] = f"Row must be from 1 to {airplane.rows}."
@@ -194,11 +199,11 @@ class Ticket(models.Model):
         if errors:
             raise error_class(errors)
 
-    def clean(self):
+    def clean(self) -> None:
         if self.flight_id and self.row is not None and self.seat is not None:
             self.validate_place(
                 self.row, self.seat, self.flight.airplane, ValidationError
             )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.flight}: row {self.row}, seat {self.seat}"
