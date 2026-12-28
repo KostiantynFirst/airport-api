@@ -54,3 +54,53 @@ class RegistrationTests(APITestCase):
             status.HTTP_400_BAD_REQUEST
         )
         self.assertIn("email", response.data)
+
+
+class ManageUserTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            "passenger",
+            email="passenger@example.com",
+            password="Fly-high-2026",
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_anonymous_has_no_access(self):
+        self.client.force_authenticate(None)
+        response = self.client.get(ME_URL)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_get_profile(self):
+        response = self.client.get(ME_URL)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+        self.assertEqual(response.data["username"], "passenger")
+
+    def test_update_email(self):
+        response = self.client.patch(
+            ME_URL, {"email": "New@Example.com"}
+        )
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.com")
+
+    def test_update_password(self):
+        response = self.client.patch(
+            ME_URL, {"password": "Fly-super-high-2027"}
+        )
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(
+            self.user.check_password("Fly-super-high-2027")
+        )
