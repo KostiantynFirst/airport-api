@@ -1,4 +1,5 @@
 from django.db import transaction, IntegrityError
+from django.db.models import Max
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -41,6 +42,32 @@ class AirplaneSerializer(serializers.ModelSerializer):
             "airplane_type",
             "icao24",
         )
+
+    def validate(self, attrs):
+        if self.instance is None:
+            return attrs
+
+        booked = Ticket.objects.filter(
+            flight__airplane=self.instance
+        ).aggregate(
+            max_row=Max("row"),
+            max_seat=Max("seat"))
+
+        rows = attrs.get("rows") or self.instance.rows
+        seats = attrs.get("seats_in_row") or self.instance.seats_in_row
+
+        errors = {}
+        if rows < (booked["max_row"] or 0):
+            errors["rows"] = (
+                f"Tickets are sold up to row {booked['max_row']}."
+            )
+        if seats < (booked["max_seat"] or 0):
+            errors["seats_in_row"] = (
+                f"Tickets are sold up to seat {booked['max_seat']}."
+            )
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
 
 class AirplaneReadSerializer(AirplaneSerializer):
