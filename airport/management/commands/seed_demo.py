@@ -18,7 +18,7 @@ class Command(BaseCommand):
     help = "Create demo data"
 
     @transaction.atomic
-    def handle(self, *args, **options):
+    def handle(self, *args, **options) -> None:
         warsaw, _ = Airport.objects.get_or_create(
             name="Warsaw Chopin", defaults={"closest_big_city": "Warsaw"}
         )
