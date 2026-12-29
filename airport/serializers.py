@@ -114,6 +114,19 @@ class FlightSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"arrival_time": "Arrival must be after departure."}
             )
+        airplane = attrs.get("airplane")
+        if self.instance and airplane:
+            booked = self.instance.tickets.aggregate(
+                max_row=Max("row"),
+                max_seat=Max("seat"),
+            )
+            if (
+                airplane.rows < (booked["max_row"] or 0)
+                or airplane.seats_in_row < (booked["max_seat"] or 0)
+            ):
+                raise serializers.ValidationError(
+                    {"airplane": "Booked seats do not fit this airplane."}
+                )
         return attrs
 
 
