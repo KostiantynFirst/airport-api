@@ -43,7 +43,7 @@ class AirplaneSerializer(serializers.ModelSerializer):
             "icao24",
         )
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict) -> dict:
         if self.instance is None:
             return attrs
 
@@ -79,7 +79,7 @@ class RouteSerializer(serializers.ModelSerializer):
         model = Route
         fields = ("id", "source", "destination", "distance")
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict) -> dict:
         source = attrs.get("source") or self.instance.source
         destination = attrs.get("destination") or self.instance.destination
         if source == destination:
@@ -107,7 +107,7 @@ class FlightSerializer(serializers.ModelSerializer):
             "departure_time"
         )
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict) -> dict:
         departure = attrs.get("departure_time") or self.instance.departure_time
         arrival = attrs.get("arrival_time") or self.instance.arrival_time
         if arrival <= departure:
@@ -182,7 +182,7 @@ class TicketSerializer(serializers.ModelSerializer):
         model = Ticket
         fields = ("id", "row", "seat", "flight")
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict) -> dict:
         flight = attrs["flight"]
         if flight.departure_time <= timezone.now():
             raise serializers.ValidationError(
@@ -204,7 +204,10 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = ("id", "created_at", "tickets")
 
-    def validate_tickets(self, tickets):
+    def validate_tickets(
+            self,
+            tickets: list
+    ) -> list:
         places = {(t["flight"].id, t["row"], t["seat"]) for t in tickets}
         if len(places) != len(tickets):
             raise serializers.ValidationError(
@@ -212,7 +215,7 @@ class OrderSerializer(serializers.ModelSerializer):
             )
         return tickets
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict) -> Order:
         tickets = validated_data.pop("tickets")
         try:
             with transaction.atomic():
