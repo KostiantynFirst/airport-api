@@ -267,3 +267,32 @@ class AirplaneResizeTests(BaseTest):
         self.assertEqual(
             response.status_code, status.HTTP_200_OK
         )
+
+    def change_airplane(self, rows: int, seats_in_row: int) -> Response:
+        airplane = Airplane.objects.create(
+            name="Replacement",
+            rows=rows,
+            seats_in_row=seats_in_row,
+            airplane_type=self.airplane.airplane_type,
+        )
+        return self.client.patch(
+            reverse("airport:flight-detail", args=[self.flight.id]),
+            {"airplane": airplane.id},
+        )
+
+    def test_cannot_switch_to_smaller_airplane(self) -> None:
+        for rows, seats in ((4, 6), (10, 3)):
+            with self.subTest(rows=rows, seats=seats):
+                response = self.change_airplane(rows, seats)
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_400_BAD_REQUEST
+                )
+                self.assertIn("airplane", response.data)
+
+    def test_can_switch_to_fitting_airplane(self) -> None:
+        response = self.change_airplane(5, 4)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
