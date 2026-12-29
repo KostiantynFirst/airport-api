@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from user.models import User
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -25,13 +27,13 @@ class UserSerializer(serializers.ModelSerializer):
             }
         }
 
-    def validate_email(self, value):
+    def validate_email(self, value: str) -> str:
         return value.lower()
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict) -> User:
         return get_user_model().objects.create_user(**validated_data)
 
-    def update(self, instance, validated_data):
+    def update(self, instance: User, validated_data: dict) -> User:
         password = validated_data.pop("password", None)
         user = super().update(instance, validated_data)
         if password:
