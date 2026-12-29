@@ -1,5 +1,5 @@
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth import get_user_model
@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.test import APITestCase
 
 from airport.models import (
@@ -25,7 +26,7 @@ OPENSKY_GET = "airport.services.opensky.requests.get"
 
 
 class BaseTest(APITestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         cache.clear()
         user_model = get_user_model()
         self.user = user_model.objects.create_user(
@@ -54,7 +55,7 @@ class BaseTest(APITestCase):
         self.flight = self.create_flight()
         self.client.force_authenticate(self.user)
 
-    def create_flight(self, **kwargs):
+    def create_flight(self, **kwargs) -> Flight:
         data = {
             "flight_number": "LO437",
             "route": self.route,
@@ -66,31 +67,31 @@ class BaseTest(APITestCase):
 
 
 class FlightTests(BaseTest):
-    def test_anonymous_has_no_access(self):
+    def test_anonymous_has_no_access(self) -> None:
         self.client.force_authenticate(None)
         response = self.client.get(FLIGHTS_URL)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_user_cannot_create_airport(self):
+    def test_user_cannot_create_airport(self) -> None:
         response = self.client.post(
             reverse("airport:airport-list"),
             {"name": "New", "closest_big_city": "Lviv"},
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_list_shows_available_tickets(self):
+    def test_list_shows_available_tickets(self) -> None:
         order = Order.objects.create(user=self.user)
         Ticket.objects.create(flight=self.flight, order=order, row=1, seat=1)
         response = self.client.get(FLIGHTS_URL)
         self.assertEqual(response.data["results"][0]["tickets_available"], 59)
 
-    def test_filter_by_city(self):
+    def test_filter_by_city(self) -> None:
         response = self.client.get(FLIGHTS_URL, {"source": "warsaw"})
         self.assertEqual(response.data["count"], 1)
         response = self.client.get(FLIGHTS_URL, {"source": "paris"})
         self.assertEqual(response.data["count"], 0)
 
-    def test_arrival_must_be_after_departure(self):
+    def test_arrival_must_be_after_departure(self) -> None:
         self.client.force_authenticate(self.admin)
         response = self.client.patch(
             reverse("airport:flight-detail", args=[self.flight.id]),
@@ -98,7 +99,7 @@ class FlightTests(BaseTest):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_list_has_no_n_plus_one(self):
+    def test_list_has_no_n_plus_one(self) -> None:
         with self.assertNumQueries(2):
             self.client.get(FLIGHTS_URL)
         for number in range(5):
@@ -108,7 +109,11 @@ class FlightTests(BaseTest):
 
 
 class OrderTests(BaseTest):
-    def book(self, *places, flight=None):
+    def book(
+        self,
+        *places: tuple[int, int],
+        flight: Flight | None = None,
+    ) -> Response:
         flight = flight or self.flight
         tickets = [
             {"flight": flight.id, "row": row, "seat": seat}
@@ -118,13 +123,13 @@ class OrderTests(BaseTest):
             ORDERS_URL, {"tickets": tickets}, format="json"
         )
 
-    def test_create_order(self):
+    def test_create_order(self) -> None:
         response = self.book((1, 1), (1, 2))
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Order.objects.get().user, self.user)
         self.assertEqual(Ticket.objects.count(), 2)
 
-    def test_invalid_bookings(self):
+    def test_invalid_bookings(self) -> None:
         self.book((1, 1))
         for places in ([(1, 1)], [(2, 2), (2, 2)], [(11, 1)], [(1, 7)], []):
             with self.subTest(places=places):
@@ -134,7 +139,7 @@ class OrderTests(BaseTest):
                 )
         self.assertEqual(Order.objects.count(), 1)
 
-    def test_cannot_book_departed_flight(self):
+    def test_cannot_book_departed_flight(self) -> None:
         past = timezone.now() - timedelta(days=1)
         flight = self.create_flight(
             departure_time=past, arrival_time=past + timedelta(hours=3)
@@ -142,19 +147,19 @@ class OrderTests(BaseTest):
         response = self.book((1, 1), flight=flight)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_user_sees_only_own_orders(self):
+    def test_user_sees_only_own_orders(self) -> None:
         Order.objects.create(user=self.admin)
         response = self.client.get(ORDERS_URL)
         self.assertEqual(response.data["count"], 0)
 
 
 class LiveTests(BaseTest):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.url = reverse("airport:flight-live", args=[self.flight.id])
 
     @patch(OPENSKY_GET)
-    def test_live_position_is_cached(self, mock_get):
+    def test_live_position_is_cached(self, mock_get: MagicMock) -> None:
         mock_get.return_value.json.return_value = {
             "states": [
                 [
@@ -172,13 +177,13 @@ class LiveTests(BaseTest):
         mock_get.assert_called_once()
 
     @patch(OPENSKY_GET)
-    def test_aircraft_not_visible(self, mock_get):
+    def test_aircraft_not_visible(self, mock_get: MagicMock) -> None:
         mock_get.return_value.json.return_value = {"states": None}
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     @patch(OPENSKY_GET, side_effect=requests.Timeout)
-    def test_opensky_unavailable(self, mock_get):
+    def test_opensky_unavailable(self, mock_get: MagicMock) -> None:
         response = self.client.get(self.url)
         self.assertEqual(
             response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
@@ -186,13 +191,13 @@ class LiveTests(BaseTest):
 
 
 class DeletionTests(BaseTest):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.client.force_authenticate(self.admin)
         order = Order.objects.create(user=self.user)
         Ticket.objects.create(flight=self.flight, order=order, row=1, seat=1)
 
-    def test_cannot_delete_objects_with_booked_tickets(self):
+    def test_cannot_delete_objects_with_booked_tickets(self) -> None:
         objects = (
             ("airport:flight-detail", self.flight),
             ("airport:airplane-detail", self.airplane),
@@ -209,7 +214,7 @@ class DeletionTests(BaseTest):
                 )
             self.assertEqual(Ticket.objects.count(), 1)
 
-    def test_cannot_delete_airplane_type_in_use(self):
+    def test_cannot_delete_airplane_type_in_use(self) -> None:
         url = reverse(
             "airport:airplanetype-detail",
             args=[self.airplane.airplane_type.id],
@@ -219,7 +224,7 @@ class DeletionTests(BaseTest):
             response.status_code, status.HTTP_400_BAD_REQUEST
         )
 
-    def test_can_delete_unused_airport(self):
+    def test_can_delete_unused_airport(self) -> None:
         airport = Airport.objects.create(
             name="Lviv Airport", closest_big_city="Lviv"
         )
@@ -237,7 +242,7 @@ class DeletionTests(BaseTest):
 
 
 class AirplaneResizeTests(BaseTest):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.client.force_authenticate(self.admin)
         order = Order.objects.create(user=self.user)
@@ -248,7 +253,7 @@ class AirplaneResizeTests(BaseTest):
             "airport:airplane-detail", args=[self.airplane.id]
         )
 
-    def test_cannot_shrink_below_booked_seats(self):
+    def test_cannot_shrink_below_booked_seats(self) -> None:
         for data in ({"rows": 4}, {"seats_in_row": 3}):
             with self.subTest(data=data):
                 response = self.client.patch(self.url, data)
@@ -257,7 +262,7 @@ class AirplaneResizeTests(BaseTest):
                 )
                 self.assertIn(next(iter(data)), response.data)
 
-    def test_can_shrink_to_booked_seats(self):
+    def test_can_shrink_to_booked_seats(self) -> None:
         response = self.client.patch(self.url, {"rows": 5, "seats_in_row": 4})
         self.assertEqual(
             response.status_code, status.HTTP_200_OK
