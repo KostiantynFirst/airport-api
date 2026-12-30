@@ -114,8 +114,20 @@ class FlightSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"arrival_time": "Arrival must be after departure."}
             )
-        airplane = attrs.get("airplane")
-        if self.instance and airplane:
+        airplane = attrs.get("airplane") or self.instance.airplane
+        overlapping = Flight.objects.filter(
+            airplane=airplane,
+            departure_time__lt=arrival,
+            arrival_time__gt=departure,
+        )
+        if self.instance:
+            overlapping = overlapping.exclude(id=self.instance.id)
+        if overlapping.exists():
+            raise serializers.ValidationError(
+                {"airplane": "This airplane has another flight at this time."}
+            )
+
+        if self.instance:
             booked = self.instance.tickets.aggregate(
                 max_row=Max("row"),
                 max_seat=Max("seat"),
