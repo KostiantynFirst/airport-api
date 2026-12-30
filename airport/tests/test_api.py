@@ -296,3 +296,49 @@ class AirplaneResizeTests(BaseTest):
             response.status_code,
             status.HTTP_200_OK
         )
+
+
+class AirplaneScheduleTests(BaseTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.client.force_authenticate(self.admin)
+
+    def post_flight(self, start: int, end: int) -> Response:
+        return self.client.post(
+            FLIGHTS_URL,
+            {
+                "flight_number": "LO500",
+                "route": self.route.id,
+                "airplane": self.airplane.id,
+                "crew": [],
+                "departure_time": self.departure + timedelta(hours=start),
+                "arrival_time": self.departure + timedelta(hours=end),
+            },
+        )
+
+    def test_cannot_overlap_flights(self) -> None:
+        for start, end in ((-1, 1), (1, 2), (2, 4), (-1, 4)):
+            with self.subTest(start=start, end=end):
+                response = self.post_flight(start, end)
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_400_BAD_REQUEST)
+                self.assertIn("airplane", response.data)
+
+    def test_can_fly_right_after_arrival(self) -> None:
+        response = self.post_flight(3, 5)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED
+        )
+
+    def test_can_update_flight_time(self) -> None:
+        flight = self.create_flight(
+            departure_time=self.departure + timedelta(hours=10),
+            arrival_time=self.departure + timedelta(hours=13),
+        )
+        response = self.client.patch(
+            reverse("airport:flight-detail", args=[flight.id]),
+            {"arrival_time": self.departure + timedelta(hours=14)},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
